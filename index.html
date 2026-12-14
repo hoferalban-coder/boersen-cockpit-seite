@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Börsen-Cockpit</title>
+<meta name="theme-color" content="#f9f9f9" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0b0b0b" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Börse">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+:root {
+  color-scheme: light;
+  --page: #f9f9f9; --surface: #ffffff;
+  --ink: #191919; --ink-2: #666666;
+  --hair: #e7e7e7; --axis: #c2c2c2; --ring: rgba(11,11,11,.10);
+  --series: #257de0;
+  --good: #0aac23; --warning: #fbb315; --serious: #f18a59; --critical: #dc3c3d;
+  --up: #006c10; --down: #c4302f;
+  --chip: #efefef;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --page: #0b0b0b; --surface: #191919;
+    --ink: #efefef; --ink-2: #9c9c9c;
+    --hair: #303030; --axis: #474747; --ring: rgba(255,255,255,.10);
+    --series: #338ced;
+    --up: #53c556; --down: #eb6263;
+    --chip: #262626;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--page); color: var(--ink);
+  font: 15px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
+  padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+}
+main { max-width: 640px; margin: 0 auto; padding: 12px 14px 40px; }
+header { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 6px 2px 10px; }
+h1 { font-size: 20px; margin: 0; font-weight: 650; }
+.stand { color: var(--ink-2); font-size: 13px; }
+button { font: inherit; color: inherit; }
+.reload { border: 1px solid var(--ring); background: var(--surface); border-radius: 8px; padding: 4px 10px; font-size: 13px; cursor: pointer; }
+h2 { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-2); margin: 22px 2px 8px; }
+.card { background: var(--surface); border: 1px solid var(--ring); border-radius: 12px; }
+.num { font-variant-numeric: tabular-nums; }
+.up { color: var(--up); } .down { color: var(--down); }
+
+/* Stimmung + Markt-Kacheln */
+.tiles { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.tile { padding: 10px 12px; }
+.tile .n { font-size: 13px; color: var(--ink-2); }
+.tile .v { font-size: 22px; font-weight: 650; margin-top: 2px; }
+.tile .s { font-size: 12.5px; color: var(--ink-2); }
+.hero { grid-column: 1 / -1; display: flex; align-items: center; gap: 14px; padding: 12px 14px; }
+.hero .v { font-size: 30px; font-weight: 700; }
+.badge { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 600; padding: 2px 8px 2px 6px; border-radius: 999px; background: var(--chip); }
+.dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+
+/* Alarme + News */
+.alarm { padding: 9px 12px; border-top: 1px solid var(--hair); }
+.alarm:first-child { border-top: 0; }
+.alarm .t { font-weight: 600; }
+.alarm .z { font-size: 12.5px; color: var(--ink-2); }
+.leer { padding: 12px; color: var(--ink-2); }
+.news { padding: 6px 14px 12px; }
+.news h3 { font-size: 15px; margin: 8px 0 4px; }
+.news ul { padding-left: 18px; margin: 6px 0; }
+.news li { margin: 5px 0; }
+.news a { color: var(--series); }
+.news p { margin: 8px 0; }
+.newsbar { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 14px 0; }
+select { font: inherit; font-size: 13px; color: var(--ink); background: var(--chip); border: 1px solid var(--ring); border-radius: 8px; padding: 4px 6px; }
+
+/* Filter */
+.filter { display: flex; gap: 6px; overflow-x: auto; padding: 2px 2px 8px; scrollbar-width: none; }
+.filter::-webkit-scrollbar { display: none; }
+.chipbtn { flex: none; border: 1px solid var(--ring); background: var(--surface); border-radius: 999px; padding: 5px 11px; font-size: 13px; cursor: pointer; white-space: nowrap; }
+.chipbtn[aria-pressed="true"] { background: var(--ink); color: var(--page); border-color: var(--ink); }
+.sortrow { display: flex; justify-content: space-between; align-items: center; color: var(--ink-2); font-size: 13px; padding: 0 2px 8px; }
+
+/* Liste */
+.row { padding: 10px 12px; border-top: 1px solid var(--hair); cursor: pointer; }
+.row:first-child { border-top: 0; }
+.row .l1, .row .l2 { display: flex; align-items: center; gap: 10px; }
+.row .name { flex: 1; min-width: 0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row .abst { font-weight: 650; }
+.row .l2 { margin-top: 6px; }
+.row .heute { font-size: 13px; width: 70px; text-align: right; }
+.bar { position: relative; flex: 1; height: 8px; border-radius: 4px; background: var(--hair); }
+.bar .fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; }
+.bar .tick { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--axis); border-radius: 1px; }
+.detail { display: none; margin-top: 10px; font-size: 13.5px; }
+.row.offen .detail { display: block; }
+.detail .grid { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; }
+.detail .grid div:nth-child(odd) { color: var(--ink-2); }
+.spark { margin-top: 10px; }
+.spark svg { width: 100%; height: 70px; display: block; touch-action: none; }
+.spark .cap { font-size: 12.5px; color: var(--ink-2); margin-top: 3px; min-height: 1.4em; }
+footer { color: var(--ink-2); font-size: 12.5px; text-align: center; margin-top: 26px; line-height: 1.6; }
+footer a { color: var(--ink-2); }
+.fehler { padding: 14px; color: var(--down); }
+.einr { padding: 14px; margin-bottom: 6px; }
+.einr h3 { margin: 0 0 6px; font-size: 17px; }
+.einr p { margin: 6px 0; }
+.einr ol { padding-left: 20px; margin: 6px 0; }
+.einr li { margin: 4px 0; }
+.einr a { color: var(--series); }
+.einr form { display: flex; gap: 8px; margin: 10px 0 4px; }
+.einr input { flex: 1; min-width: 0; font: inherit; font-size: 16px; padding: 10px; border-radius: 8px; border: 1px solid var(--axis); background: var(--page); color: var(--ink); }
+.einr button { font-size: 15px; padding: 10px 14px; border-radius: 8px; border: 0; background: var(--ink); color: var(--page); cursor: pointer; min-height: 44px; }
+.linkbtn { background: none; border: 0; color: var(--ink-2); text-decoration: underline; padding: 6px; font-size: 12.5px; cursor: pointer; }
+.ohne main > section:not(#einrichten) { display: none; }
+:focus-visible { outline: 2px solid var(--series); outline-offset: 2px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div><h1>Börsen-Cockpit</h1><div class="stand" id="stand">lädt …</div></div>
+    <button class="reload" id="reload" type="button">Neu laden</button>
+  </header>
+
+  <section id="einrichten" hidden>
+    <div class="card einr">
+      <h3>Einmal den Lese-Schlüssel eingeben</h3>
+      <p>Die Kursdaten liegen in deinem privaten GitHub-Repo. Damit nur du sie siehst, braucht die Seite einen Schlüssel, der nur lesen darf:</p>
+      <ol>
+        <li><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">github.com/settings/personal-access-tokens/new</a> öffnen (bei GitHub angemeldet).</li>
+        <li>Name „Börsen-Cockpit Seite“, Ablauf z. B. 1 Jahr.</li>
+        <li>Repository access: <b>Only select repositories</b> → <b>boersen-cockpit</b>.</li>
+        <li>Permissions → Repository → <b>Contents: Read-only</b>. Sonst nichts.</li>
+        <li><b>Generate token</b>, kopieren und hier einfügen.</li>
+      </ol>
+      <form id="tokenform"><input id="token" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…" aria-label="Lese-Schlüssel"><button type="submit">Speichern</button></form>
+      <p class="stand" id="tokeninfo">Der Schlüssel bleibt nur auf diesem Gerät gespeichert.</p>
+    </div>
+  </section>
+
+  <section><h2>Stimmung & Märkte heute</h2><div class="tiles" id="tiles"></div></section>
+
+  <section><h2>Alarme der letzten 7 Tage</h2><div class="card" id="alarme"></div></section>
+
+  <section><h2>Was die Märkte bewegt</h2>
+    <div class="card">
+      <div class="newsbar"><span class="stand" id="newsinfo"></span><select id="newswahl" aria-label="Protokoll wählen"></select></div>
+      <div class="news" id="news"></div>
+    </div>
+  </section>
+
+  <section><h2>Wie weit unter dem Hoch?</h2>
+    <div class="filter" id="filter" role="toolbar" aria-label="Gruppe"></div>
+    <div class="sortrow"><span id="anzahl"></span>
+      <label>Sortieren <select id="sort">
+        <option value="abstand">am stärksten gefallen</option>
+        <option value="heute">größte Bewegung heute</option>
+        <option value="name">A–Z</option>
+      </select></label></div>
+    <div class="card" id="liste"></div>
+  </section>
+
+  <footer>Balken: Abstand vom 52-Wochen-Hoch, Striche = Alarmstufen.<br>
+    Kurse von Yahoo Finance, etwa alle 2 Stunden. Nur Infos, keine Anlageberatung.<br>
+    <button class="linkbtn" id="schluesselbtn" type="button">Lese-Schlüssel ändern</button></footer>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const fmt = (x, d = 2) => (x == null || isNaN(x)) ? "–" : Number(x).toFixed(d);
+const pct = (x, d = 1) => (x >= 0 ? "+" : "−") + Math.abs(x).toFixed(d) + " %";
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const datum = (iso) => { const [y, m, d] = iso.slice(0, 10).split("-"); return `${d}.${m}.${y}`; };
+const zeit = (iso) => { const t = new Date(iso); return t.toLocaleString("de-AT", { weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }); };
+
+let DATEN = null, GRUPPE = "Alle";
+const REPO = "hoferalban-coder/boersen-cockpit";
+const SPEICHER = "boersen-cockpit-token";
+const tokenLesen = () => { try { return localStorage.getItem(SPEICHER) || ""; } catch (e) { return ""; } };
+
+async function datei(pfad) {
+  // Mit Schlüssel: direkt aus dem privaten Repo über die GitHub-API.
+  // Ohne Schlüssel: Datei neben der Seite (nur beim lokalen Test vorhanden).
+  const token = tokenLesen();
+  let r;
+  if (token) {
+    const weg = pfad.split("/").map(encodeURIComponent).join("/");
+    r = await fetch(`https://api.github.com/repos/${REPO}/contents/${weg}?ref=main`, {
+      headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github.raw+json" }, cache: "no-store" });
+  } else {
+    r = await fetch(`${pfad}?t=${Date.now()}`);
+  }
+  if (!r.ok) { const e = new Error(String(r.status)); e.status = r.status; e.mitToken = !!token; throw e; }
+  return (await r.text()).replace(/^\uFEFF/, "");
+}
+const OFFEN = new Set();
+
+function ampel(k) {
+  // Status nach Abstand vom Hoch und den Alarmstufen des Werts
+  const minus = -k.abstand, st = k.stufen || [];
+  if (k.kategorie === "angst") return vixStatus(k.kurs);
+  if (!st.length) return { farbe: "var(--axis)", text: "nur Info" };
+  if (st[1] && minus >= st[1]) return { farbe: "var(--critical)", text: "stark gefallen" };
+  if (minus >= st[0]) return { farbe: "var(--serious)", text: "Rücksetzer" };
+  if (minus >= st[0] / 2) return { farbe: "var(--warning)", text: "etwas gefallen" };
+  return { farbe: "var(--good)", text: "nahe am Hoch" };
+}
+function vixStatus(v) {
+  if (v >= 35) return { farbe: "var(--critical)", text: "Panik" };
+  if (v >= 25) return { farbe: "var(--serious)", text: "nervös" };
+  if (v >= 20) return { farbe: "var(--warning)", text: "erhöht" };
+  return { farbe: "var(--good)", text: "ruhig" };
+}
+const badge = (a) => `<span class="badge"><span class="dot" style="background:${a.farbe}"></span>${a.text}</span>`;
+const klasse = (x) => x >= 0 ? "up" : "down";
+
+function kacheln(kurse) {
+  const vix = kurse["^VIX"];
+  let html = "";
+  if (vix) {
+    const a = vixStatus(vix.kurs);
+    html += `<div class="card hero tile"><div><div class="n">Angstbarometer VIX</div>
+      <div class="v num">${fmt(vix.kurs)}</div></div>
+      <div>${badge(a)}<div class="stand" style="margin-top:4px">unter 20 ruhig · über 25 nervös · über 35 Panik</div></div></div>`;
+  }
+  for (const t of ["^GSPC", "^NDX", "^GDAXI", "EUNL.DE", "BTC-EUR", "GC=F"]) {
+    const k = kurse[t]; if (!k) continue;
+    html += `<div class="card tile"><div class="n">${esc(k.name)}</div>
+      <div class="v num ${klasse(k.tag)}">${pct(k.tag)}</div>
+      <div class="s num">${pct(k.abstand)} vom Hoch</div></div>`;
+  }
+  $("tiles").innerHTML = html;
+}
+
+function alarme(verlauf) {
+  const grenze = Date.now() - 7 * 864e5;
+  const liste = (verlauf || []).filter((v) => new Date(v.zeit).getTime() >= grenze).reverse();
+  $("alarme").innerHTML = liste.length
+    ? liste.map((v) => `<div class="alarm"><div class="t">${esc(v.titel)}</div><div class="z">${zeit(v.zeit)}</div></div>`).join("")
+    : `<div class="leer">Keine Alarme in den letzten 7 Tagen. Nichts Auffälliges.</div>`;
+}
+
+function markdown(md) {
+  // kleiner Markdown-Leser für die News-Protokolle: Überschriften, Listen, fett, Links
+  const inline = (s) => esc(s)
+    .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+    .replace(/`([^`]+)`/g, "<code>$1</code>")
+    .replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+  let html = "", inList = false;
+  for (const zeile of md.replace(/^\uFEFF/, "").split(/\r?\n/)) {
+    const li = zeile.match(/^\s*[-*]\s+(.*)/);
+    if (li) { if (!inList) { html += "<ul>"; inList = true; } html += `<li>${inline(li[1])}</li>`; continue; }
+    if (inList) { html += "</ul>"; inList = false; }
+    const h = zeile.match(/^#{1,3}\s+(.*)/);
+    if (h) html += `<h3>${inline(h[1])}</h3>`;
+    else if (zeile.trim()) html += `<p>${inline(zeile)}</p>`;
+  }
+  return html + (inList ? "</ul>" : "");
+}
+
+async function newsLaden(name) {
+  $("news").innerHTML = `<div class="leer">lädt …</div>`;
+  try {
+    $("news").innerHTML = markdown(await datei(`daten/news/${name}`));
+  } catch (e) { $("news").innerHTML = `<div class="fehler">Protokoll konnte nicht geladen werden.</div>`; }
+}
+async function news() {
+  try {
+    const dateien = JSON.parse(await datei("daten/news/index.json"));
+    if (!dateien.length) throw new Error("leer");
+    $("newswahl").innerHTML = dateien.map((d) => {
+      const m = d.match(/(\d{4}-\d{2}-\d{2})-(\w+)/);
+      return `<option value="${esc(d)}">${m ? datum(m[1]) + " " + m[2] : esc(d)}</option>`;
+    }).join("");
+    $("newsinfo").textContent = "Protokoll des News-Agenten";
+    newsLaden(dateien[0]);
+  } catch (e) { $("news").innerHTML = `<div class="leer">Noch keine News-Protokolle.</div>`; }
+}
+$("newswahl").addEventListener("change", (e) => newsLaden(e.target.value));
+
+function balken(k) {
+  // Abstand vom 52W-Hoch als Balken, Alarmstufen als Striche
+  const a = ampel(k);
+  if (k.kategorie === "angst") {
+    const skala = (v) => Math.min(100, Math.max(0, (v - 10) / 40 * 100));
+    return `<div class="bar" aria-hidden="true"><div class="fill" style="width:${skala(k.kurs)}%;background:${a.farbe}"></div>
+      ${(k.stufen || []).map((s) => `<div class="tick" style="left:calc(${skala(s)}% - 1px)"></div>`).join("")}</div>`;
+  }
+  const minus = Math.max(0, -k.abstand), st = k.stufen || [];
+  const max = Math.max(10, (st.at(-1) || 0) * 1.15, minus * 1.05);
+  return `<div class="bar" aria-hidden="true"><div class="fill" style="width:${minus / max * 100}%;background:${a.farbe}"></div>
+    ${st.map((s) => `<div class="tick" style="left:calc(${s / max * 100}% - 1px)"></div>`).join("")}</div>`;
+}
+
+function details(k) {
+  const a = ampel(k), e = esc(k.einheit || "");
+  const zeilen = k.kategorie === "angst"
+    ? [["Stand", `${fmt(k.kurs)} ${badge(a)}`], ["Alarm ab", (k.stufen || []).join(" / ")]]
+    : [["Kurs", `${fmt(k.kurs)} ${e}`],
+       ["52W-Hoch", `${fmt(k.hoch)} ${e} am ${datum(k.hoch_datum)}`],
+       ["Status", badge(a)],
+       ["Alarmstufen", (k.stufen || []).length ? k.stufen.map((s) => "−" + s + " %").join(" / ") + (k.stufe ? ` · gemeldet bis −${k.stufe} %` : "") : "keine (nur Info)"]];
+  zeilen.push(["Normaler Tag", `±${fmt(k.sigma, 1)} % (Schwankung im Jahr ca. ${fmt(k.vol_jahr, 0)} %)`]);
+  zeilen.push(["Kursstand", datum(k.stand)]);
+  return `<div class="grid">${zeilen.map(([x, y]) => `<div>${x}</div><div class="num">${y}</div>`).join("")}</div>
+    <div class="spark" data-t="${esc(k.ticker)}"></div>`;
+}
+
+function spark(el, k) {
+  // Mini-Chart der letzten ca. 3 Monate, Finger/Maus zeigt den Wert
+  const s = k.spark || []; if (s.length < 2) return;
+  const W = 300, H = 70, P = 4;
+  const lo = Math.min(...s), hi = Math.max(...s), span = hi - lo || 1;
+  const x = (i) => P + i / (s.length - 1) * (W - 2 * P);
+  const y = (v) => P + (1 - (v - lo) / span) * (H - 2 * P);
+  const pts = s.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
+  const e = k.einheit || "";
+  const grund = `3 Monate: Tief ${fmt(lo)} · Hoch ${fmt(hi)} ${e}`;
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(k.name)} Kursverlauf 3 Monate">
+      <line x1="0" x2="${W}" y1="${y(s[0])}" y2="${y(s[0])}" stroke="var(--hair)" stroke-width="1" vector-effect="non-scaling-stroke"/>
+      <polyline points="${pts}" fill="none" stroke="var(--series)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
+      <line class="cx" x1="0" x2="0" y1="0" y2="${H}" stroke="var(--axis)" stroke-width="1" vector-effect="non-scaling-stroke" visibility="hidden"/>
+    </svg><div class="cap num">${grund}</div>`;
+  const svg = el.querySelector("svg"), cx = el.querySelector(".cx"), cap = el.querySelector(".cap");
+  const zeigen = (ev) => {
+    const r = svg.getBoundingClientRect();
+    const i = Math.round(Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width)) * (s.length - 1));
+    cx.setAttribute("x1", x(i)); cx.setAttribute("x2", x(i)); cx.setAttribute("visibility", "visible");
+    const vor = s.length - 1 - i;
+    cap.textContent = vor === 0 ? `letzter Kurs: ${fmt(s[i])} ${e}`
+      : `vor ${vor} Handelstagen: ${fmt(s[i])} ${e} · seitdem ${pct((s.at(-1) / s[i] - 1) * 100)}`;
+  };
+  svg.addEventListener("pointerdown", (ev) => { ev.stopPropagation(); zeigen(ev); });
+  svg.addEventListener("pointermove", zeigen);
+  svg.addEventListener("click", (ev) => ev.stopPropagation());
+  svg.addEventListener("pointerleave", () => { cx.setAttribute("visibility", "hidden"); cap.textContent = grund; });
+}
+
+function liste() {
+  const werte = Object.entries(DATEN.kurse).map(([t, k]) => ({ ticker: t, ...k }));
+  const gruppen = ["Alle", ...new Set(werte.map((k) => k.gruppe || "Sonstige"))];
+  $("filter").innerHTML = gruppen.map((g) => `<button class="chipbtn" type="button" aria-pressed="${g === GRUPPE}" data-g="${esc(g)}">${esc(g)}</button>`).join("");
+  const sort = $("sort").value;
+  let sicht = werte.filter((k) => GRUPPE === "Alle" || (k.gruppe || "Sonstige") === GRUPPE);
+  const rang = (k) => k.kategorie === "angst" ? -1e9 : k.abstand;
+  sicht.sort(sort === "heute" ? (a, b) => Math.abs(b.tag) - Math.abs(a.tag)
+           : sort === "name" ? (a, b) => a.name.localeCompare(b.name, "de")
+           : (a, b) => rang(a) - rang(b));
+  $("anzahl").textContent = `${sicht.length} Werte`;
+  $("liste").innerHTML = sicht.map((k) => {
+    const haupt = k.kategorie === "angst" ? `<span class="abst num">${fmt(k.kurs)}</span>` : `<span class="abst num">${pct(k.abstand)}</span>`;
+    return `<div class="row${OFFEN.has(k.ticker) ? " offen" : ""}" data-t="${esc(k.ticker)}">
+      <div class="l1"><span class="dot" style="background:${ampel(k).farbe}"></span><span class="name">${esc(k.name)}</span>${haupt}</div>
+      <div class="l2">${balken(k)}<span class="heute num ${klasse(k.tag)}">${pct(k.tag)}</span></div>
+      <div class="detail">${OFFEN.has(k.ticker) ? details(k) : ""}</div></div>`;
+  }).join("");
+  for (const el of document.querySelectorAll("#liste .spark")) spark(el, DATEN.kurse[el.dataset.t] ? { ticker: el.dataset.t, ...DATEN.kurse[el.dataset.t] } : null);
+}
+$("filter").addEventListener("click", (e) => { const b = e.target.closest("[data-g]"); if (b) { GRUPPE = b.dataset.g; liste(); } });
+$("sort").addEventListener("change", liste);
+$("liste").addEventListener("click", (e) => {
+  const row = e.target.closest(".row"); if (!row || e.target.closest("a")) return;
+  const t = row.dataset.t;
+  OFFEN.has(t) ? OFFEN.delete(t) : OFFEN.add(t);
+  liste();
+});
+
+async function laden() {
+  $("stand").textContent = "lädt …";
+  try {
+    DATEN = JSON.parse(await datei("daten/status.json"));
+    $("einrichten").hidden = true;
+    document.body.classList.remove("ohne");
+    const alt = (Date.now() - new Date(DATEN.stand).getTime()) / 36e5;
+    $("stand").textContent = `Stand ${zeit(DATEN.stand)}` + (alt > 5 ? " · Achtung: älter als 5 Stunden" : "");
+    kacheln(DATEN.kurse); alarme(DATEN.verlauf); liste();
+  } catch (e) {
+    const schluessel = !e.mitToken || [401, 403, 404].includes(e.status);
+    $("stand").textContent = schluessel ? "Lese-Schlüssel fehlt oder ist ungültig" : "Daten konnten nicht geladen werden";
+    if (schluessel) {
+      $("einrichten").hidden = false;
+      document.body.classList.add("ohne");
+      if (e.mitToken) $("tokeninfo").textContent = "Der gespeicherte Schlüssel funktioniert nicht (abgelaufen oder falsche Rechte). Bitte neu erstellen.";
+    } else {
+      $("liste").innerHTML = `<div class="fehler">Keine Verbindung zu den Kursdaten. Später neu laden.</div>`;
+    }
+    return;
+  }
+  news();
+}
+$("reload").addEventListener("click", laden);
+$("tokenform").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const t = $("token").value.trim();
+  if (!t) return;
+  try { localStorage.setItem(SPEICHER, t); } catch (err) { $("tokeninfo").textContent = "Speichern nicht möglich (privater Modus?)."; return; }
+  $("token").value = "";
+  laden();
+});
+$("schluesselbtn").addEventListener("click", () => { $("einrichten").hidden = false; $("einrichten").scrollIntoView({ behavior: "smooth" }); });
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && DATEN && Date.now() - new Date(DATEN.stand).getTime() > 2 * 36e5) laden();
+});
+laden();
+</script>
+</body>
+</html>
